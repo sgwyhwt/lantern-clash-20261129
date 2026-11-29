@@ -7,8 +7,13 @@ import { FIELD } from './config.js';
 import { Input } from './input.js';
 import { SoundBank } from './audio.js';
 import { World, PHASE } from './world.js';
-import { render, TITLE_BUTTON, REMATCH_BUTTON } from './render.js';
+import {
+  render, TITLE_BUTTON, REMATCH_BUTTON,
+  MODE_VERSUS_BUTTON, MODE_CPU_BUTTON, DIFF_BUTTONS, STAGE_BUTTONS,
+} from './render.js';
 import { stageShot } from './shots.js';
+import { DIFFICULTY_IDS } from './ai.js';
+import { nextStageId } from './stages.js';
 
 const STEP = 1 / 60;
 const canvas = document.getElementById('game');
@@ -40,9 +45,42 @@ function pointInButton(clientX, clientY, button) {
 
 function announce() {
   if (!status) return;
-  if (world.phase === PHASE.title) status.textContent = 'Lantern Clash title screen. Press Enter or click Start Fight.';
-  else if (world.phase === PHASE.matchEnd) status.textContent = `${world.winner ? world.winner.name : ''} wins the match. Press R for a rematch.`;
-  else status.textContent = `${world.p1.name} health ${world.p1.health}, ${world.p2.name} health ${world.p2.health}, round ${world.round}.`;
+  if (world.phase === PHASE.title) {
+    status.textContent = `Lantern Clash title screen. ${world.modeLabel} on ${world.stage.name}. Press Enter or click Start Fight. Keys: 1 versus, 2 versus CPU, C difficulty, V stage.`;
+  } else if (world.phase === PHASE.matchEnd) {
+    status.textContent = `${world.winner ? world.winner.name : ''} wins the match. Press R for a rematch.`;
+  } else status.textContent = `${world.p1.name} health ${world.p1.health}, ${world.p2.name} health ${world.p2.health}, round ${world.round}.`;
+}
+
+// Title-screen picks: clicking a selector changes the mode, difficulty
+// or stage for the next match; the Start button still starts the fight.
+function handleTitleClick(click) {
+  if (pointInButton(click.x, click.y, MODE_VERSUS_BUTTON)) {
+    world.setMode('versus');
+    return true;
+  }
+  if (pointInButton(click.x, click.y, MODE_CPU_BUTTON)) {
+    world.setMode('cpu');
+    return true;
+  }
+  for (const button of DIFF_BUTTONS) {
+    if (pointInButton(click.x, click.y, button)) {
+      world.setDifficulty(button.id);
+      return true;
+    }
+  }
+  for (const button of STAGE_BUTTONS) {
+    if (pointInButton(click.x, click.y, button)) {
+      world.setStage(button.id);
+      return true;
+    }
+  }
+  return false;
+}
+
+function cycleDifficulty() {
+  const index = DIFFICULTY_IDS.indexOf(world.difficultyId);
+  world.setDifficulty(DIFFICULTY_IDS[(index + 1) % DIFFICULTY_IDS.length]);
 }
 
 const params = new URLSearchParams(window.location.search);
@@ -66,11 +104,22 @@ if (shot) {
     const click = input.takeClick();
     if (click) {
       sounds.unlock();
-      if (world.phase === PHASE.title && pointInButton(click.x, click.y, TITLE_BUTTON)) {
+      if (world.phase === PHASE.title && handleTitleClick(click)) {
+        // A selector click only changes the pick; the fight starts from
+        // the Start button or Enter, never by accident from a pick.
+      } else if (world.phase === PHASE.title && pointInButton(click.x, click.y, TITLE_BUTTON)) {
         world.resetMatch();
       } else if (world.phase === PHASE.matchEnd && pointInButton(click.x, click.y, REMATCH_BUTTON)) {
         world.resetMatch();
       }
+    }
+    if (world.phase === PHASE.title) {
+      // Title shortcuts: 1 for two players, 2 for practice vs the CPU,
+      // C cycles the CPU difficulty, V cycles the stage.
+      if (input.pressed.has('Digit1')) world.setMode('versus');
+      if (input.pressed.has('Digit2')) world.setMode('cpu');
+      if (input.pressed.has('KeyC')) cycleDifficulty();
+      if (input.pressed.has('KeyV')) world.setStage(nextStageId(world.stageId));
     }
     if (input.pressed.has('Enter') && world.phase === PHASE.title) {
       sounds.unlock();

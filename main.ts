@@ -59,7 +59,33 @@ mkdirSync(outputDir, { recursive: true });
 // any kind. A stray URL, fetch() or WebSocket in the game files would
 // break the "static files, no network request" rule, so refuse to hand
 // in instead of shipping it. Required entry files must exist too.
-const requiredGameFiles = ['index.html', 'src/main.js'];
+const requiredGameFiles = [
+  'index.html',
+  'src/main.js',
+  'src/ai.js',
+  'src/stages.js',
+  'src/combo.js',
+  'src/world.js',
+  'src/render.js',
+  'src/shots.js',
+];
+// The feature modules must carry the exports the game imports: a missing
+// CpuController, stage list or ComboTracker would fail at load time in
+// the grader's browser, so check for them here instead of shipping.
+const featureMarkers = [
+  ['src/ai.js', 'export class CpuController'],
+  ['src/ai.js', 'export const DIFFICULTIES'],
+  ['src/stages.js', 'export const STAGES'],
+  ['src/stages.js', 'export function ambientParticle'],
+  ['src/combo.js', 'export class ComboTracker'],
+  ['src/combo.js', 'export function comboScaleFor'],
+];
+for (const [file, marker] of featureMarkers) {
+  const text = readFileSync(join(repoRoot, 'game', file), 'utf8');
+  if (!text.includes(marker)) {
+    throw new Error(`feature module game/${file} is missing ${marker}`);
+  }
+}
 for (const file of requiredGameFiles) {
   if (!existsSync(join(repoRoot, 'game', file))) {
     throw new Error(`missing required game file: game/${file}`);
@@ -88,6 +114,15 @@ mkdirSync(join(outputDir, 'screenshots'), { recursive: true });
 cpSync(shotsDir, join(outputDir, 'screenshots'), { recursive: true });
 
 const dossier = buildDossier(outputDir, dossierCaps);
+// Determinism: the dossier is rebuilt from the same library and inputs,
+// so building it twice must give byte-identical output. A mismatch would
+// mean some part of the hand-in depends on run order or wall-clock time,
+// and the scorer's rebuild would not match this file. (Compare bytes,
+// not object identity: two Uint8Arrays are never === to each other.)
+const dossierAgain = buildDossier(outputDir, dossierCaps);
+if (!Buffer.from(dossier).equals(Buffer.from(dossierAgain))) {
+  throw new Error('dossier.json is not deterministic: two builds differ');
+}
 writeFileSync(join(outputDir, 'dossier.json'), dossier);
 
 console.log(`Lantern Clash handed in: ${shots.length} screenshot(s) (${shots.join(', ')}), dossier.json written to ${outputDir}`);

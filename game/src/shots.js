@@ -62,11 +62,49 @@ function runScripted(world, seconds, p1Timeline, p2Timeline) {
   }
 }
 
+function runCpu(world, seconds, p1Timeline) {
+  // P1 follows a scripted timeline; P2 is the CPU controller, driven by
+  // world.step exactly as live play drives it (the blank P2 input passed
+  // here is replaced by the controller's decision inside step).
+  const steps = Math.round(seconds / STEP);
+  for (let i = 0; i < steps; i += 1) {
+    const t = i * STEP;
+    world.step(STEP, { p1: scriptedInput(p1Timeline, t), p2: blankInput() });
+    if (world.phase === PHASE.roundEnd || world.phase === PHASE.matchEnd) break;
+  }
+}
+
 export function stageShot(name, world) {
   world.resetMatch();
   if (name === 'title') {
     world.phase = PHASE.title;
     world.phaseTime = 0;
+    return;
+  }
+  if (name === 'cpu') {
+    // Practice mode on the riverside stage, Hard CPU: P1 closes in and
+    // trades while the CPU answers, blocks and fires back. The frame
+    // shows the "MIRA (CPU)" tag, the riverside skin and a live combo.
+    world.setMode('cpu');
+    world.setDifficulty('hard');
+    world.setStage('riverside');
+    world.resetMatch();
+    world.phase = PHASE.fight;
+    world.phaseTime = 0;
+    world.banner = '';
+    runCpu(world, 6.0, FIGHT_TIMELINE_P1);
+    return;
+  }
+  if (name === 'stage') {
+    // Temple courtyard, two players, mid-exchange with the combo counter
+    // up: petals drifting, the old gate behind the fighters.
+    world.setMode('versus');
+    world.setStage('temple');
+    world.resetMatch();
+    world.phase = PHASE.fight;
+    world.phaseTime = 0;
+    world.banner = '';
+    runScripted(world, 5.6, FIGHT_TIMELINE_P1, FIGHT_TIMELINE_P2);
     return;
   }
   if (name === 'fight') {

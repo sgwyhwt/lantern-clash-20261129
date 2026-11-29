@@ -5,6 +5,18 @@
 import { FIELD, FIGHTER, MOVES, PROJECTILE, ROUND } from './config.js';
 import { Fighter, FIGHTER_DEFS, FIGHTER_STATE } from './fighter.js';
 import { boxesOverlap } from './moves.js';
+import { CpuController, DEFAULT_DIFFICULTY } from './ai.js';
+import { ComboTracker } from './combo.js';
+import { ambientIntervalSeconds, ambientParticle, DEFAULT_STAGE, stageById } from './stages.js';
+
+export const MODES = {
+  versus: 'versus',
+  cpu: 'cpu',
+};
+export const MODE_LABELS = {
+  versus: '2P VERSUS',
+  cpu: 'VS CPU',
+};
 
 export const PHASE = {
   title: 'title',
@@ -32,6 +44,42 @@ export class World {
     this.winner = null;
     this.time = 0;
     this.paused = false;
+    // Single-player practice and stage select. Versus is the default and
+    // is unchanged; CPU mode hands P2 to the controller, and the stage
+    // only re-skins the arena (same floor, same walls, same rules).
+    this.mode = MODES.versus;
+    this.difficultyId = DEFAULT_DIFFICULTY;
+    this.cpu = new CpuController(DEFAULT_DIFFICULTY);
+    this.stageId = DEFAULT_STAGE;
+    this.stage = stageById(DEFAULT_STAGE);
+    this.comboP1 = new ComboTracker('KIKO');
+    this.comboP2 = new ComboTracker('MIRA');
+    this.matchMaxCombo = 0;
+    this.matchMaxComboBy = null;
+    this.ambientTimer = 0;
+    this.ambientCounter = 0;
+  }
+
+  // Title-screen choices. Each is a plain setter so the renderer's
+  // buttons and the keyboard shortcuts share one path, and changing one
+  // never touches the fight in progress: it applies at the next reset.
+  setMode(mode) {
+    if (mode === MODES.cpu || mode === MODES.versus) this.mode = mode;
+  }
+
+  setDifficulty(difficultyId) {
+    this.difficultyId = difficultyId;
+    this.cpu.setDifficulty(difficultyId);
+  }
+
+  setStage(stageId) {
+    this.stageId = stageId;
+    this.stage = stageById(stageId);
+  }
+
+  get modeLabel() {
+    if (this.mode === MODES.cpu) return `VS CPU · ${this.cpu.tuning.label}`;
+    return MODE_LABELS.versus;
   }
 
   // Pause freezes the fight mid-round (timer, fighters, projectiles all
@@ -48,6 +96,13 @@ export class World {
     this.p2.wins = 0;
     this.round = 1;
     this.winner = null;
+    this.comboP1.resetMatch();
+    this.comboP2.resetMatch();
+    this.matchMaxCombo = 0;
+    this.matchMaxComboBy = null;
+    this.cpu.reset();
+    this.ambientCounter = 0;
+    this.ambientTimer = 0;
     this.startRound();
   }
 
@@ -56,6 +111,8 @@ export class World {
     this.p2.reset(686, -1);
     this.projectiles = [];
     this.particles = [];
+    this.comboP1.reset();
+    this.comboP2.reset();
     this.phase = PHASE.intro;
     this.phaseTime = 0;
     this.timer = ROUND.timeSeconds;
@@ -69,6 +126,17 @@ export class World {
     // A whiffed swing still puffs a little air at the fist.
     const front = fighter.facing === 1 ? fighter.x + fighter.width : fighter.x;
     this.spawnParticles(front, fighter.y + 52, 3, fighter.color, 60);
+  }
+
+  // Damage scaling for a clean hit: register the hit on the attacker's
+  // combo tracker and return a copy of the move with the combo's damage.
+  // Blocked hits never reach here — they take chip damage instead and
+  // build no combo — and a KO blow is never scaled below 1 damage.
+  scaledMoveFor(attacker, move, blocked) {
+    if (blocked) return move;
+    const tracker = attacker === this.p1 ? this.comboP1 : this.comboP2;
+    const { dealt } = tracker.registerHit(move.damage);
+    return { ...move, damage: dealt };
   }
 
   onHit(attacker, defender, blocked, box) {
@@ -118,6 +186,13 @@ export class World {
 
   endRound(winner, loser, reason) {
     winner.wins += 1;
+    // The round's best combo is the match's best if it beats it; the
+    // match-end screen calls it out, and the HUD shows it live.
+    const roundBest = Math.max(this.comboP1.best, this.comboP2.best);
+    if (roundBest > this.matchMaxCombo) {
+      this.matchMaxCombo = roundBest;
+      this.matchMaxComboBy = this.comboP1.best >= this.comboP2.best ? this.p1 : this.p2;
+    }
     this.phase = PHASE.roundEnd;
     this.phaseTime = 0;
     this.banner = reason === 'time' ? 'TIME UP!' : 'K.O.!';
@@ -145,14 +220,36 @@ export class World {
     }
     if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 22);
 
-    // Particles always drift, even between rounds.
+    // Particles always drift, even between rounds. Ambient stage
+    // particles (embers, fireflies, petals) float on their own drift
+    // instead of falling: they wrap around the sides and never obey the
+    // hit-spark gravity below.
     for (const particle of this.particles) {
       particle.age += dt;
+      if (particle.ambient) {
+        particle.x += particle.vx * dt;
+        particle.y += particle.vy * dt + Math.sin(this.time * 2 + particle.seed) * 12 * dt;
+        if (particle.x < -10) particle.x = FIELD.width + 10;
+        if (particle.x > FIELD.width + 10) particle.x = -10;
+        continue;
+      }
       particle.x += particle.vx * dt;
       particle.y += particle.vy * dt;
       particle.vy += 500 * dt;
     }
     this.particles = this.particles.filter((p) => p.age < p.life);
+
+    // Ambient stage life: one new ember, firefly or petal every interval,
+    // placed deterministically from the spawn counter.
+    if (this.phase === PHASE.intro || this.phase === PHASE.fight) {
+      this.ambientTimer += dt;
+      const interval = ambientIntervalSeconds(this.stage);
+      while (this.ambientTimer >= interval) {
+        this.ambientTimer -= interval;
+        this.particles.push(ambientParticle(this.stage, this.ambientCounter));
+        this.ambientCounter += 1;
+      }
+    }
 
     if (this.phase === PHASE.title || this.phase === PHASE.matchEnd) return;
 
@@ -184,8 +281,13 @@ export class World {
 
     // PHASE.fight
     this.timer -= dt;
+    this.comboP1.update(dt);
+    this.comboP2.update(dt);
+    // In CPU mode P2 is not a keyboard: the controller decides P2's
+    // input from the same world state, one fixed step at a time.
+    const p2Input = this.mode === MODES.cpu ? this.cpu.decide(this.p2, this.p1, this, dt) : inputs.p2;
     this.p1.update(dt, inputs.p1, this.p2, this);
-    this.p2.update(dt, inputs.p2, this.p1, this);
+    this.p2.update(dt, p2Input, this.p1, this);
 
     for (const projectile of this.projectiles) {
       projectile.x += projectile.vx * dt;
@@ -199,7 +301,7 @@ export class World {
       if (target.state === FIGHTER_STATE.ko) continue;
       if (boxesOverlap(projectile, target.bodyBox())) {
         const blocked = target.blocking && target.onGround && target.facing !== projectile.owner.facing;
-        target.takeHit(MOVES.special, projectile.x + projectile.width / 2, blocked);
+        target.takeHit(this.scaledMoveFor(projectile.owner, MOVES.special, blocked), projectile.x + projectile.width / 2, blocked);
         this.onHit(projectile.owner, target, blocked, projectile);
         this.projectiles = this.projectiles.filter((p) => p !== projectile);
       }

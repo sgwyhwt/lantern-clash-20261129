@@ -147,7 +147,10 @@ export class Fighter {
         if (boxesOverlap(box, opponent.bodyBox())) {
           this.attackHasHit = true;
           const blocked = opponent.blocking && opponent.onGround && opponent.facing !== this.facing;
-          opponent.takeHit(move, this.x + this.width / 2, blocked);
+          // A clean hit joins the attacker's combo and deals the combo's
+          // scaled damage; a blocked hit takes chip damage and builds
+          // nothing. The world owns the combo, the fighter only lands it.
+          opponent.takeHit(world.scaledMoveFor(this, move, blocked), this.x + this.width / 2, blocked);
           this.meter = Math.min(FIGHTER.maxMeter, this.meter + move.meter);
           world.onHit(this, opponent, blocked, box);
         }

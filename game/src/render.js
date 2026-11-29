@@ -4,9 +4,29 @@
 import { COLORS, FIELD, FIGHTER, ROUND } from './config.js';
 import { PHASE } from './world.js';
 import { FIGHTER_STATE } from './fighter.js';
+import { DIFFICULTIES, DIFFICULTY_IDS } from './ai.js';
+import { STAGES } from './stages.js';
 
 export const TITLE_BUTTON = { x: 380, y: 398, width: 200, height: 56 };
 export const REMATCH_BUTTON = { x: 380, y: 398, width: 200, height: 56 };
+// Title-screen selectors: two mode buttons, one button per difficulty,
+// one per stage. All rows sit above the fighters' heads (y 228–312).
+export const MODE_VERSUS_BUTTON = { x: 320, y: 228, width: 150, height: 28 };
+export const MODE_CPU_BUTTON = { x: 490, y: 228, width: 150, height: 28 };
+export const DIFF_BUTTONS = DIFFICULTY_IDS.map((id, i) => ({
+  id,
+  x: 300 + i * 120,
+  y: 258,
+  width: 110,
+  height: 28,
+}));
+export const STAGE_BUTTONS = STAGES.map((stage, i) => ({
+  id: stage.id,
+  x: 250 + i * 160,
+  y: 288,
+  width: 140,
+  height: 28,
+}));
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -45,7 +65,22 @@ function drawLantern(ctx, x, y, sway, color) {
   ctx.restore();
 }
 
-function drawBackground(ctx, time) {
+function drawBackground(ctx, time, stage) {
+  // The stage only re-skins the arena: rooftop keeps its lantern string,
+  // riverside trades it for a river and reeds, temple for a courtyard
+  // gate and pillars. Same floor height and walls under every skin.
+  if (stage && stage.id === 'riverside') {
+    drawRiversideBackground(ctx, time, stage);
+    return;
+  }
+  if (stage && stage.id === 'temple') {
+    drawTempleBackground(ctx, time, stage);
+    return;
+  }
+  drawRooftopBackground(ctx, time, stage);
+}
+
+function drawRooftopBackground(ctx, time) {
   const sky = ctx.createLinearGradient(0, 0, 0, FIELD.height);
   sky.addColorStop(0, COLORS.skyTop);
   sky.addColorStop(0.62, COLORS.skyBottom);
@@ -125,6 +160,135 @@ function drawBackground(ctx, time) {
   }
 }
 
+function drawRiversideBackground(ctx, time, stage) {
+  const sky = ctx.createLinearGradient(0, 0, 0, FIELD.height);
+  sky.addColorStop(0, stage.skyTop);
+  sky.addColorStop(0.62, stage.skyBottom);
+  sky.addColorStop(1, '#12262b');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  const stars = [[90, 52], [200, 40], [340, 70], [480, 36], [640, 66], [770, 44], [890, 78], [140, 120], [560, 100]];
+  for (const [x, y] of stars) ctx.fillRect(x, y, 2, 2);
+  // Pale moon over the water.
+  ctx.fillStyle = stage.moon;
+  ctx.beginPath();
+  ctx.arc(820, 92, 36, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(216,245,228,0.22)';
+  ctx.beginPath();
+  ctx.arc(820, 92, 50, 0, Math.PI * 2);
+  ctx.fill();
+  // The river: a dark band with the moon's reflection shimmering in it.
+  ctx.fillStyle = '#0f2f3a';
+  ctx.fillRect(0, 392, FIELD.width, 60);
+  ctx.fillStyle = 'rgba(216,245,228,0.35)';
+  for (let i = 0; i < 5; i += 1) {
+    const w = 60 - i * 8;
+    const x = 820 - w / 2 + Math.sin(time * 0.8 + i) * 8;
+    ctx.fillRect(x, 400 + i * 10, w, 3);
+  }
+  // Reeds at both banks.
+  ctx.strokeStyle = '#2e5a44';
+  ctx.lineWidth = 3;
+  for (const baseX of [60, 110, 850, 900]) {
+    for (let i = 0; i < 3; i += 1) {
+      const x = baseX + i * 14;
+      ctx.beginPath();
+      ctx.moveTo(x, 452);
+      ctx.quadraticCurveTo(x + Math.sin(time + i) * 8, 410, x + 10, 392);
+      ctx.stroke();
+    }
+  }
+  // Bank the fighters stand on.
+  ctx.fillStyle = stage.ground;
+  ctx.fillRect(0, FIELD.groundY, FIELD.width, FIELD.height - FIELD.groundY);
+  ctx.fillStyle = stage.groundEdge;
+  ctx.fillRect(0, FIELD.groundY - 6, FIELD.width, 6);
+  ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, FIELD.groundY + 30);
+  ctx.lineTo(FIELD.width, FIELD.groundY + 30);
+  ctx.stroke();
+  // A pair of floating river lanterns.
+  drawLantern(ctx, 180, 372, time * 0.7, stage.accent2);
+  drawLantern(ctx, 760, 366, time * 0.7 + 2, stage.accent);
+}
+
+function drawTempleBackground(ctx, time, stage) {
+  const sky = ctx.createLinearGradient(0, 0, 0, FIELD.height);
+  sky.addColorStop(0, stage.skyTop);
+  sky.addColorStop(0.62, stage.skyBottom);
+  sky.addColorStop(1, '#2a1420');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+  ctx.fillStyle = 'rgba(255,255,255,0.65)';
+  const stars = [[70, 58], [190, 34], [330, 74], [470, 40], [630, 68], [750, 38], [890, 80], [130, 126], [550, 108]];
+  for (const [x, y] of stars) ctx.fillRect(x, y, 2, 2);
+  // Low warm moon.
+  ctx.fillStyle = stage.moon;
+  ctx.beginPath();
+  ctx.arc(150, 100, 34, 0, Math.PI * 2);
+  ctx.fill();
+  // The old gate: two pillars and a curved roof beam across the back.
+  ctx.fillStyle = stage.silhouette;
+  ctx.fillRect(90, 250, 26, 202);
+  ctx.fillRect(844, 250, 26, 202);
+  ctx.beginPath();
+  ctx.moveTo(60, 258);
+  ctx.lineTo(900, 258);
+  ctx.lineTo(880, 226);
+  ctx.lineTo(80, 226);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = stage.accent;
+  ctx.fillRect(60, 250, 840, 8);
+  // Stone lanterns flanking the court.
+  for (const x of [210, 750]) {
+    ctx.fillStyle = '#3a2a33';
+    ctx.fillRect(x - 14, 400, 28, 52);
+    ctx.fillStyle = stage.accent2;
+    ctx.beginPath();
+    ctx.ellipse(x, 388, 16, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffe9b0';
+    ctx.beginPath();
+    ctx.ellipse(x, 388, 7, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Courtyard stone floor with slab seams.
+  ctx.fillStyle = stage.ground;
+  ctx.fillRect(0, FIELD.groundY, FIELD.width, FIELD.height - FIELD.groundY);
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.lineWidth = 2;
+  for (let x = 0; x <= FIELD.width; x += 120) {
+    ctx.beginPath();
+    ctx.moveTo(x, FIELD.groundY);
+    ctx.lineTo(x - 16, FIELD.height);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(0, FIELD.groundY + 44);
+  ctx.lineTo(FIELD.width, FIELD.groundY + 44);
+  ctx.stroke();
+  ctx.fillStyle = stage.groundEdge;
+  ctx.fillRect(0, FIELD.groundY - 6, FIELD.width, 6);
+  // A string of small lanterns under the gate beam.
+  ctx.strokeStyle = '#1c1420';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(150, 258);
+  ctx.quadraticCurveTo(480, 306, 810, 258);
+  ctx.stroke();
+  for (let i = 0; i < 3; i += 1) {
+    const t = 0.25 + i * 0.25;
+    const x = 150 + t * 660;
+    const y = 258 + Math.sin(t * Math.PI) * 30;
+    drawLantern(ctx, x, y + 12, time * 0.9 + i * 2.1, i % 2 ? stage.accent2 : stage.accent);
+  }
+}
+
 function drawHealthBar(ctx, x, y, width, health, max, color, flip) {
   ctx.fillStyle = COLORS.healthBack;
   roundRect(ctx, x, y, width, 22, 6);
@@ -176,7 +340,7 @@ function drawHud(ctx, world) {
   ctx.textAlign = 'right';
   ctx.fillStyle = COLORS.text;
   ctx.font = 'bold 20px sans-serif';
-  ctx.fillText(p2.name, 932, 34);
+  ctx.fillText(world.mode === 'cpu' ? `${p2.name} (CPU)` : p2.name, 932, 34);
   drawHealthBar(ctx, 592, 42, 340, p2.health, FIGHTER.maxHealth, COLORS.healthP2, true);
   drawMeterBar(ctx, 732, 70, 200, p2.meter, FIGHTER.maxMeter, COLORS.meterP2, true);
   ctx.font = '12px sans-serif';
@@ -203,6 +367,27 @@ function drawHud(ctx, world) {
   ctx.font = '11px sans-serif';
   ctx.fillStyle = COLORS.textDim;
   ctx.fillText(`ROUND ${world.round}`, 480, 104);
+  // Mode and stage, so a screenshot says what it is a shot of.
+  ctx.fillText(`${world.modeLabel} · ${world.stage.name}`, 480, 120);
+  drawCombo(ctx, world);
+}
+
+function drawCombo(ctx, world) {
+  // A combo of two or more hits gets a loud counter under its owner's
+  // meter; the other side's counter never shows at the same time.
+  const show = (tracker, x, align) => {
+    if (!tracker.visible) return;
+    ctx.save();
+    ctx.textAlign = align;
+    ctx.font = 'bold 24px sans-serif';
+    ctx.fillStyle = '#ffe066';
+    ctx.shadowColor = 'rgba(255,150,50,0.9)';
+    ctx.shadowBlur = 12;
+    ctx.fillText(`${tracker.count} HIT COMBO`, x, 136);
+    ctx.restore();
+  };
+  show(world.comboP1, 28, 'left');
+  show(world.comboP2, 932, 'right');
 }
 
 function drawBanner(ctx, world) {
@@ -476,6 +661,45 @@ function drawParticles(ctx, world) {
   ctx.globalAlpha = 1;
 }
 
+function drawOptionButton(ctx, button, label, selected, dimmed) {
+  ctx.save();
+  ctx.globalAlpha = dimmed ? 0.45 : 1;
+  ctx.fillStyle = selected ? '#ff7a2f' : 'rgba(20,12,28,0.8)';
+  roundRect(ctx, button.x, button.y, button.width, button.height, 7);
+  ctx.fill();
+  ctx.strokeStyle = selected ? '#ffc46b' : 'rgba(255,246,230,0.4)';
+  ctx.lineWidth = selected ? 2 : 1;
+  roundRect(ctx, button.x, button.y, button.width, button.height, 7);
+  ctx.stroke();
+  ctx.fillStyle = '#fff6e6';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(label, button.x + button.width / 2, button.y + 19);
+  ctx.restore();
+}
+
+// Mode, difficulty and stage pickers on the title screen. Difficulty only
+// matters in CPU mode, so it draws dimmed while 2P Versus is selected —
+// it stays clickable so a player can set it before switching modes.
+function drawTitleSelectors(ctx, world) {
+  const isCpu = world.mode === 'cpu';
+  drawOptionButton(ctx, MODE_VERSUS_BUTTON, '2P VERSUS', !isCpu, false);
+  drawOptionButton(ctx, MODE_CPU_BUTTON, 'VS CPU', isCpu, false);
+  for (const button of DIFF_BUTTONS) {
+    drawOptionButton(ctx, button, DIFFICULTIES[button.id].label, world.difficultyId === button.id, !isCpu);
+  }
+  for (const button of STAGE_BUTTONS) {
+    const stage = STAGES.find((s) => s.id === button.id);
+    drawOptionButton(ctx, button, stage.name, world.stageId === button.id, false);
+  }
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.font = '12px sans-serif';
+  ctx.fillStyle = COLORS.textDim;
+  ctx.fillText(isCpu ? `CPU: ${DIFFICULTIES[world.difficultyId].blurb}` : 'Two players, one keyboard', 480, 322);
+  ctx.restore();
+}
+
 function drawTitle(ctx, world, time) {
   ctx.fillStyle = 'rgba(16,10,24,0.55)';
   ctx.fillRect(0, 0, FIELD.width, FIELD.height);
@@ -489,6 +713,7 @@ function drawTitle(ctx, world, time) {
   ctx.font = '20px sans-serif';
   ctx.fillStyle = COLORS.textDim;
   ctx.fillText('A two-player fighting game under the festival lanterns — best of 3 rounds', 480, 202);
+  drawTitleSelectors(ctx, world);
   // The two fighters posed on the title screen.
   drawFighter(ctx, { ...world.p1, state: FIGHTER_STATE.idle, x: 300, y: FIELD.groundY - FIGHTER.height, facing: 1 }, time);
   drawFighter(ctx, { ...world.p2, state: FIGHTER_STATE.idle, x: 606, y: FIELD.groundY - FIGHTER.height, facing: -1 }, time);
@@ -525,6 +750,11 @@ function drawMatchEnd(ctx, world) {
   ctx.font = 'bold 22px sans-serif';
   ctx.fillStyle = COLORS.text;
   ctx.fillText(`${world.p1.name} ${world.p1.wins}  —  ${world.p2.wins} ${world.p2.name}`, 480, 300);
+  if (world.matchMaxCombo >= 2) {
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillStyle = '#ffe066';
+    ctx.fillText(`MAX COMBO x${world.matchMaxCombo} — ${world.matchMaxComboBy ? world.matchMaxComboBy.name : ''}`, 480, 336);
+  }
   ctx.fillStyle = '#ff7a2f';
   roundRect(ctx, REMATCH_BUTTON.x, REMATCH_BUTTON.y, REMATCH_BUTTON.width, REMATCH_BUTTON.height, 10);
   ctx.fill();
@@ -557,7 +787,7 @@ export function render(ctx, world) {
   if (world.shake > 0) {
     ctx.translate((Math.random() - 0.5) * world.shake, (Math.random() - 0.5) * world.shake);
   }
-  drawBackground(ctx, world.time);
+  drawBackground(ctx, world.time, world.stage);
   if (world.phase === PHASE.title) {
     drawTitle(ctx, world, world.time);
     ctx.restore();

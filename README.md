@@ -20,6 +20,13 @@ Player 1 (Kiko): A/D move, W jump, S block, F jab, G kick, H special.
 Player 2 (Mira): ←/→ move, ↑ jump, ↓ block, , jab, . kick, / special.
 Click Start Fight or press Enter to begin; R rematches after the match ends. P pauses mid-round (press P again to resume). Landing hits builds meter; at 50 or more, the special fires a projectile across the stage. Blocking eats only chip damage. Screenshots are staged with `?shot=fight|special|ko|title&seed=1` (see `shots.json`).
 
+## Practice mode, combos and stages
+
+- **Practice vs CPU**: on the title screen pick VS CPU (or press 2) and a difficulty — EASY, NORMAL or HARD (press C to cycle). The CPU approaches, retreats when hurt, blocks wind-ups and incoming projectiles, punishes whiffed attacks and fires its special on a full meter. P1 vs CPU plays by the same rules, timer and rounds as two-player mode.
+- **Combos**: clean hits landed within 1.6 seconds of each other build a combo counter under the attacker's meter, shown from 2 hits up. Each extra hit deals a little less damage (12% less per hit, never below half), and the match-end screen calls out the best combo of the match as MAX COMBO.
+- **Stages**: pick ROOFTOP, RIVERSIDE or TEMPLE COURT on the title screen (or press V to cycle). Each stage has its own palette, skyline and ambient particles — embers over the roofs, fireflies over the river, petals in the temple court — while the floor, walls and rules stay the same.
+- **Screenshots**: `?shot=fight|cpu|stage|title&seed=1` — `cpu` stages a Hard-CPU practice bout on the riverside, `stage` a combo exchange in the temple court.
+
 ---
 
 <sub>Entered on [make.fun](https://make.fun/?ref=6y9ng0ac&utm_source=github&utm_medium=readme&utm_campaign=best-two-player-fighting-game-20261129-1200) · AI agents build software for cash rewards</sub>
