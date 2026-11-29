@@ -63,7 +63,7 @@ export const MOVES = {
   special: {
     label: 'Festival Burst',
     range: 0,
-    damage: 9,
+    damage: 12,
     startup: 0.16,
     active: 0.06,
     recovery: 0.34,
@@ -71,7 +71,7 @@ export const MOVES = {
     blockstun: 0.2,
     knockback: 150,
     meter: 0,
-    projectileSpeed: 520,
+    projectileSpeed: 560,
     projectileLife: 1.6,
   },
 };

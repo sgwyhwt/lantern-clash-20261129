@@ -506,7 +506,7 @@ function drawTitle(ctx, world, time) {
   ctx.font = '15px sans-serif';
   ctx.fillStyle = COLORS.textDim;
   ctx.fillText('P1: A/D move · W jump · S block · F jab · G kick · H special', 480, 502);
-  ctx.fillText('P2: ←/→ move · ↑ jump · ↓ block · , jab · . kick · / special', 480, 524);
+  ctx.fillText('P2: ←/→ move · ↑ jump · ↓ block · , jab · . kick · / special   ·   P pause', 480, 524);
 }
 
 function drawMatchEnd(ctx, world) {
@@ -536,6 +536,22 @@ function drawMatchEnd(ctx, world) {
   ctx.fillText('or press R', 480, 480);
 }
 
+function drawPaused(ctx, world) {
+  if (!world.paused) return;
+  ctx.fillStyle = 'rgba(16,10,24,0.6)';
+  ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = COLORS.text;
+  ctx.font = 'bold 52px sans-serif';
+  ctx.shadowColor = 'rgba(255,150,50,0.8)';
+  ctx.shadowBlur = 18;
+  ctx.fillText('PAUSED', 480, 272);
+  ctx.shadowBlur = 0;
+  ctx.font = '18px sans-serif';
+  ctx.fillStyle = COLORS.textDim;
+  ctx.fillText('Press P to resume the fight', 480, 306);
+}
+
 export function render(ctx, world) {
   ctx.save();
   if (world.shake > 0) {
@@ -553,6 +569,7 @@ export function render(ctx, world) {
   drawParticles(ctx, world);
   drawHud(ctx, world);
   drawBanner(ctx, world);
+  drawPaused(ctx, world);
   if (world.phase === PHASE.matchEnd) drawMatchEnd(ctx, world);
   ctx.restore();
 }

@@ -18,7 +18,7 @@ Then open http://localhost:8080.
 
 Player 1 (Kiko): A/D move, W jump, S block, F jab, G kick, H special.
 Player 2 (Mira): ←/→ move, ↑ jump, ↓ block, , jab, . kick, / special.
-Click Start Fight or press Enter to begin; R rematches after the match ends. Landing hits builds meter; at 50 or more, the special fires a projectile across the stage. Blocking eats only chip damage. Screenshots are staged with `?shot=fight|special|ko|title&seed=1` (see `shots.json`).
+Click Start Fight or press Enter to begin; R rematches after the match ends. P pauses mid-round (press P again to resume). Landing hits builds meter; at 50 or more, the special fires a projectile across the stage. Blocking eats only chip damage. Screenshots are staged with `?shot=fight|special|ko|title&seed=1` (see `shots.json`).
 
 ---
 

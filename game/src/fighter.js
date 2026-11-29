@@ -208,11 +208,15 @@ export class Fighter {
     }
     this.x = Math.max(FIELD.leftWall, Math.min(FIELD.rightWall - this.width, this.x));
 
-    // Never overlap the opponent: push apart.
+    // Never overlap the opponent: push apart by the true shared width.
+    // The overlap is the intersection of the two bodies, whichever side
+    // this fighter is on — measuring from this fighter's front edge only
+    // is wrong for the right-hand fighter and shoves both fighters ~50px
+    // in one step (e.g. walking into a KO'd opponent).
     const a = this.bodyBox();
     const b = opponent.bodyBox();
     if (boxesOverlap(a, b) && this.onGround && opponent.onGround) {
-      const overlap = a.x + a.width - b.x;
+      const overlap = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
       const push = overlap / 2;
       if (this.x < opponent.x) {
         this.x = Math.max(FIELD.leftWall, this.x - push);

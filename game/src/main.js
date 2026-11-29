@@ -79,6 +79,9 @@ if (shot) {
     if (input.pressed.has('KeyR') && world.phase === PHASE.matchEnd) {
       world.resetMatch();
     }
+    if (input.pressed.has('KeyP')) {
+      world.togglePause();
+    }
     if (input.pressed.size > 0) sounds.unlock();
 
     while (accumulator >= STEP) {

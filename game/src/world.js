@@ -31,6 +31,16 @@ export class World {
     this.bannerSub = '';
     this.winner = null;
     this.time = 0;
+    this.paused = false;
+  }
+
+  // Pause freezes the fight mid-round (timer, fighters, projectiles all
+  // hold); it only applies while a round is live, never on the title or
+  // match-end screens, and a fresh round always starts unpaused.
+  togglePause() {
+    if (this.phase === PHASE.intro || this.phase === PHASE.fight || this.phase === PHASE.roundEnd) {
+      this.paused = !this.paused;
+    }
   }
 
   resetMatch() {
@@ -49,6 +59,7 @@ export class World {
     this.phase = PHASE.intro;
     this.phaseTime = 0;
     this.timer = ROUND.timeSeconds;
+    this.paused = false;
     this.banner = `ROUND ${this.round}`;
     this.bannerSub = `${this.p1.name} vs ${this.p2.name}`;
     this.sounds.roundStart();
@@ -125,6 +136,7 @@ export class World {
   }
 
   step(dt, inputs) {
+    if (this.paused) return;
     this.time += dt;
     this.phaseTime += dt;
     if (this.hitstop > 0) {
@@ -194,7 +206,11 @@ export class World {
     }
 
     if (this.p1.health <= 0 && this.p2.health <= 0) {
-      this.endRound(this.p1.health >= this.p2.health ? this.p1 : this.p2, this.p2, 'ko');
+      // Double K.O.: the winner is the one with more health left (ties go
+      // to P1), and the loser is the other fighter — never the winner.
+      const winner = this.p1.health >= this.p2.health ? this.p1 : this.p2;
+      const loser = winner === this.p1 ? this.p2 : this.p1;
+      this.endRound(winner, loser, 'ko');
     } else if (this.p1.health <= 0) {
       this.endRound(this.p2, this.p1, 'ko');
     } else if (this.p2.health <= 0) {

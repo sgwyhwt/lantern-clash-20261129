@@ -8,7 +8,7 @@
 // Run locally with: MAKEFUN_OUTPUT_DIR=out node main.ts
 // Play the game with: node serve.ts  ->  http://localhost:8080
 
-import { cpSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
@@ -46,9 +46,43 @@ for (const shot of shots) {
   if (bytes > dossierCaps.screenshots.max_bytes) {
     throw new Error(`screenshot ${shot} is ${bytes} bytes, over the ${dossierCaps.screenshots.max_bytes} limit`);
   }
+  // A screenshot must be a real JPEG, not a renamed file: check the magic bytes.
+  const header = readFileSync(join(shotsDir, shot)).subarray(0, 3);
+  if (header[0] !== 0xff || header[1] !== 0xd8 || header[2] !== 0xff) {
+    throw new Error(`screenshot ${shot} is not a JPEG (bad magic bytes)`);
+  }
 }
 
 mkdirSync(outputDir, { recursive: true });
+
+// Pre-flight: the game must be self-contained — no network requests of
+// any kind. A stray URL, fetch() or WebSocket in the game files would
+// break the "static files, no network request" rule, so refuse to hand
+// in instead of shipping it. Required entry files must exist too.
+const requiredGameFiles = ['index.html', 'src/main.js'];
+for (const file of requiredGameFiles) {
+  if (!existsSync(join(repoRoot, 'game', file))) {
+    throw new Error(`missing required game file: game/${file}`);
+  }
+}
+const networkPatterns = [/https?:\/\//, /\bfetch\s*\(/, /XMLHttpRequest/, /WebSocket/, /import\s*\(/];
+function checkNoNetwork(dir) {
+  for (const name of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, name.name);
+    if (name.isDirectory()) {
+      checkNoNetwork(path);
+    } else if (/\.(html|js|css|json)$/i.test(name.name)) {
+      const text = readFileSync(path, 'utf8');
+      for (const pattern of networkPatterns) {
+        if (pattern.test(text)) {
+          throw new Error(`game file ${path} matches network pattern ${pattern}: no network requests allowed`);
+        }
+      }
+    }
+  }
+}
+checkNoNetwork(join(repoRoot, 'game'));
+
 cpSync(join(repoRoot, 'game'), join(outputDir, 'game'), { recursive: true });
 mkdirSync(join(outputDir, 'screenshots'), { recursive: true });
 cpSync(shotsDir, join(outputDir, 'screenshots'), { recursive: true });
