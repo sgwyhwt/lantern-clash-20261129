@@ -79,6 +79,12 @@ const featureMarkers = [
   ['src/stages.js', 'export function ambientParticle'],
   ['src/combo.js', 'export class ComboTracker'],
   ['src/combo.js', 'export function comboScaleFor'],
+  ['src/world.js', 'enterSuddenDeath'],
+  ['src/world.js', 'recordMatchResult'],
+  ['src/world.js', 'matchHistory'],
+  ['src/audio.js', 'toggleEnabled'],
+  ['src/render.js', 'SOUND_BUTTON'],
+  ['src/render.js', 'TITLE_RETURN_BUTTON'],
 ];
 for (const [file, marker] of featureMarkers) {
   const text = readFileSync(join(repoRoot, 'game', file), 'utf8');
@@ -108,6 +114,28 @@ function checkNoNetwork(dir) {
   }
 }
 checkNoNetwork(join(repoRoot, 'game'));
+
+// The sound toggle is session-only by design: the setting lives on the
+// SoundBank instance and must never be written to storage, so a reload
+// always starts loud. Refuse to hand in if any game file reaches for
+// localStorage or sessionStorage.
+const storagePatterns = [/\blocalStorage\b/, /\bsessionStorage\b/];
+function checkNoStorage(dir) {
+  for (const name of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, name.name);
+    if (name.isDirectory()) {
+      checkNoStorage(path);
+    } else if (/\.(html|js|css|json)$/i.test(name.name)) {
+      const text = readFileSync(path, 'utf8');
+      for (const pattern of storagePatterns) {
+        if (pattern.test(text)) {
+          throw new Error(`game file ${path} matches storage pattern ${pattern}: sound state is session-only`);
+        }
+      }
+    }
+  }
+}
+checkNoStorage(join(repoRoot, 'game'));
 
 cpSync(join(repoRoot, 'game'), join(outputDir, 'game'), { recursive: true });
 mkdirSync(join(outputDir, 'screenshots'), { recursive: true });

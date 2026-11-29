@@ -44,6 +44,15 @@ export class World {
     this.winner = null;
     this.time = 0;
     this.paused = false;
+    // Sudden death: when the clock runs out on a tied round, the round
+    // does not end on time — the next damaging hit takes it. The health
+    // snapshot below is what "next hit" is measured against.
+    this.suddenDeath = false;
+    this.suddenDeathHealth = null;
+    // Match history: the last three match results, kept across rematches
+    // in this session so the title screen can show them. A rematch never
+    // clears it — only a page reload does.
+    this.matchHistory = [];
     // Single-player practice and stage select. Versus is the default and
     // is unchanged; CPU mode hands P2 to the controller, and the stage
     // only re-skins the arena (same floor, same walls, same rules).
@@ -91,11 +100,40 @@ export class World {
     }
   }
 
+  // Sudden death starts the moment the clock runs out on a tied round:
+  // the timer stays at zero, a banner goes up, and the round is decided
+  // by the next damaging hit. The health snapshot is the baseline — any
+  // fighter whose health drops below it has been hit, blocked or not,
+  // since even a blocked hit deals chip damage.
+  enterSuddenDeath() {
+    this.suddenDeath = true;
+    this.suddenDeathHealth = { p1: this.p1.health, p2: this.p2.health };
+    this.phaseTime = 0;
+    this.banner = 'SUDDEN DEATH';
+    this.bannerSub = 'next hit wins the round';
+    this.sounds.sudden();
+  }
+
+  // The match just ended: remember who won it, the score, and the setup
+  // it was played under, for the title screen's history line. Only the
+  // last three are kept, newest first.
+  recordMatchResult() {
+    this.matchHistory.unshift({
+      winner: this.winner ? this.winner.name : '',
+      score: `${this.p1.wins}–${this.p2.wins}`,
+      mode: this.modeLabel,
+      stage: this.stage.name,
+    });
+    if (this.matchHistory.length > 3) this.matchHistory.length = 3;
+  }
+
   resetMatch() {
     this.p1.wins = 0;
     this.p2.wins = 0;
     this.round = 1;
     this.winner = null;
+    // Match history survives a rematch on purpose: the title screen
+    // shows the last three results of the session, rematches included.
     this.comboP1.resetMatch();
     this.comboP2.resetMatch();
     this.matchMaxCombo = 0;
@@ -117,6 +155,8 @@ export class World {
     this.phaseTime = 0;
     this.timer = ROUND.timeSeconds;
     this.paused = false;
+    this.suddenDeath = false;
+    this.suddenDeathHealth = null;
     this.banner = `ROUND ${this.round}`;
     this.bannerSub = `${this.p1.name} vs ${this.p2.name}`;
     this.sounds.roundStart();
@@ -195,11 +235,16 @@ export class World {
     }
     this.phase = PHASE.roundEnd;
     this.phaseTime = 0;
-    this.banner = reason === 'time' ? 'TIME UP!' : 'K.O.!';
+    this.suddenDeath = false;
+    this.suddenDeathHealth = null;
+    this.banner =
+      reason === 'time' ? 'TIME UP!' : reason === 'sudden' ? 'SUDDEN DEATH!' : 'K.O.!';
     this.bannerSub =
       reason === 'time'
         ? `${winner.name} takes the round on health`
-        : `${winner.name} wins Round ${this.round}`;
+        : reason === 'sudden'
+          ? `${winner.name} lands the deciding blow`
+          : `${winner.name} wins Round ${this.round}`;
     if (loser.state !== FIGHTER_STATE.ko && reason !== 'time') {
       loser.state = FIGHTER_STATE.ko;
       loser.stateTime = 0;
@@ -271,6 +316,7 @@ export class World {
           this.phaseTime = 0;
           this.banner = `${this.winner.name} WINS!`;
           this.bannerSub = 'Lantern Clash champion — press R for a rematch';
+          this.recordMatchResult();
         } else {
           this.round += 1;
           this.startRound();
@@ -280,7 +326,9 @@ export class World {
     }
 
     // PHASE.fight
-    this.timer -= dt;
+    // The clock does not run during sudden death: the timer is already
+    // at zero and only a hit can end the round now.
+    if (!this.suddenDeath) this.timer -= dt;
     this.comboP1.update(dt);
     this.comboP2.update(dt);
     // In CPU mode P2 is not a keyboard: the controller decides P2's
@@ -317,14 +365,29 @@ export class World {
       this.endRound(this.p2, this.p1, 'ko');
     } else if (this.p2.health <= 0) {
       this.endRound(this.p1, this.p2, 'ko');
+    } else if (this.suddenDeath) {
+      // Sudden death is live: whoever took damage since it started has
+      // been hit, so the other fighter takes the round. A K.O. blow
+      // above already ended it through the 'ko' path instead.
+      if (
+        this.p1.health < this.suddenDeathHealth.p1 ||
+        this.p2.health < this.suddenDeathHealth.p2
+      ) {
+        const winner = this.p1.health > this.p2.health ? this.p1 : this.p2;
+        const loser = winner === this.p1 ? this.p2 : this.p1;
+        this.endRound(winner, loser, 'sudden');
+      }
     } else if (this.timer <= 0) {
       this.timer = 0;
       if (this.p1.health === this.p2.health) {
-        this.p1.health = Math.max(0, this.p1.health - 1);
+        // Tied on the clock: no coin flip, no health shave — the round
+        // goes to sudden death and the next hit decides it.
+        this.enterSuddenDeath();
+      } else {
+        const winner = this.p1.health > this.p2.health ? this.p1 : this.p2;
+        const loser = winner === this.p1 ? this.p2 : this.p1;
+        this.endRound(winner, loser, 'time');
       }
-      const winner = this.p1.health > this.p2.health ? this.p1 : this.p2;
-      const loser = winner === this.p1 ? this.p2 : this.p1;
-      this.endRound(winner, loser, 'time');
     }
   }
 }

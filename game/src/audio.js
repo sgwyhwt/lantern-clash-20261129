@@ -60,6 +60,24 @@ export class SoundBank {
     source.start(now);
   }
 
+  // Sound toggle, session-only by design: the setting lives on this
+  // SoundBank instance and is never written to storage, so a reload
+  // starts loud again. Every effect already checks `enabled` before
+  // playing, so toggling silences the whole game at once.
+  toggleEnabled() {
+    this.enabled = !this.enabled;
+    return this.enabled;
+  }
+
+  isEnabled() {
+    return this.enabled;
+  }
+
+  sudden() {
+    this.tone({ frequency: 880, slideTo: 440, duration: 0.25, type: 'square', volume: 0.5 });
+    this.tone({ frequency: 110, slideTo: 55, duration: 0.3, type: 'sine', volume: 0.8 });
+  }
+
   jab() {
     this.noise({ duration: 0.07, volume: 0.7, lowpass: 900 });
     this.tone({ frequency: 180, slideTo: 90, duration: 0.08, type: 'triangle', volume: 0.8 });

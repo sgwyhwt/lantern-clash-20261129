@@ -18,14 +18,17 @@ Then open http://localhost:8080.
 
 Player 1 (Kiko): A/D move, W jump, S block, F jab, G kick, H special.
 Player 2 (Mira): ←/→ move, ↑ jump, ↓ block, , jab, . kick, / special.
-Click Start Fight or press Enter to begin; R rematches after the match ends. P pauses mid-round (press P again to resume). Landing hits builds meter; at 50 or more, the special fires a projectile across the stage. Blocking eats only chip damage. Screenshots are staged with `?shot=fight|special|ko|title&seed=1` (see `shots.json`).
+Click Start Fight or press Enter to begin; R rematches after the match ends. P pauses mid-round (press P again to resume). Landing hits builds meter; at 50 or more, the special fires a projectile across the stage. Blocking eats only chip damage. Screenshots are staged with `?shot=fight|cpu|sudden|title&seed=1` (see `shots.json`).
 
 ## Practice mode, combos and stages
 
 - **Practice vs CPU**: on the title screen pick VS CPU (or press 2) and a difficulty — EASY, NORMAL or HARD (press C to cycle). The CPU approaches, retreats when hurt, blocks wind-ups and incoming projectiles, punishes whiffed attacks and fires its special on a full meter. P1 vs CPU plays by the same rules, timer and rounds as two-player mode.
 - **Combos**: clean hits landed within 1.6 seconds of each other build a combo counter under the attacker's meter, shown from 2 hits up. Each extra hit deals a little less damage (12% less per hit, never below half), and the match-end screen calls out the best combo of the match as MAX COMBO.
 - **Stages**: pick ROOFTOP, RIVERSIDE or TEMPLE COURT on the title screen (or press V to cycle). Each stage has its own palette, skyline and ambient particles — embers over the roofs, fireflies over the river, petals in the temple court — while the floor, walls and rules stay the same.
-- **Screenshots**: `?shot=fight|cpu|stage|title&seed=1` — `cpu` stages a Hard-CPU practice bout on the riverside, `stage` a combo exchange in the temple court.
+- **Sudden death**: if the clock runs out with both fighters on equal health, the round does not end — a SUDDEN DEATH banner goes up and the next damaging hit takes the round (a blocked hit still counts, since it deals chip damage). An untied clock still ends on time, to the healthier fighter.
+- **Rematch & history**: after a match, R (or the REMATCH button) starts a fresh match with the same mode, difficulty and stage; CHANGE SETUP (or T) goes back to the title screen instead. The title screen shows the last three match results of the session, newest first.
+- **Sound toggle**: M mutes or unmutes all synthesized sound, anywhere in the game, and the title screen has a SOUND button for the same. The setting lives only for the session — a reload starts loud again. The HUD always shows the current state so a silent game never looks broken.
+- **Screenshots**: `?shot=fight|cpu|sudden|title&seed=1` — `cpu` stages a Hard-CPU practice bout on the riverside, `sudden` a tied round going to sudden death in the temple court.
 
 ---
 

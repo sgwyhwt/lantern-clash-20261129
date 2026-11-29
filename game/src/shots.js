@@ -1,4 +1,4 @@
-// Lantern Clash — the screenshot scenes behind ?shot=fight|special|ko|title.
+// Lantern Clash — the screenshot scenes behind ?shot=fight|cpu|stage|sudden|title.
 // Each scene plays the real rules forward from a fresh match for a fixed
 // number of steps, driven by a scripted input timeline, so the frame is
 // what a short real fight looks like and the same seed always gives the
@@ -105,6 +105,23 @@ export function stageShot(name, world) {
     world.phaseTime = 0;
     world.banner = '';
     runScripted(world, 5.6, FIGHT_TIMELINE_P1, FIGHT_TIMELINE_P2);
+    return;
+  }
+  if (name === 'sudden') {
+    // Temple court, sudden death: the clock ran out on a tied round, so
+    // the next hit takes it. Both fighters start hurt and equal, walk in
+    // for half a second, and the frame is caught the instant the banner
+    // goes up — before any deciding hit lands.
+    world.setMode('versus');
+    world.setStage('temple');
+    world.resetMatch();
+    world.phase = PHASE.fight;
+    world.phaseTime = 0;
+    world.banner = '';
+    world.timer = 0.5;
+    world.p1.health = 55;
+    world.p2.health = 55;
+    runScripted(world, 0.6, FIGHT_TIMELINE_P1, FIGHT_TIMELINE_P2);
     return;
   }
   if (name === 'fight') {

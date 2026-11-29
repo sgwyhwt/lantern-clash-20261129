@@ -9,6 +9,12 @@ import { STAGES } from './stages.js';
 
 export const TITLE_BUTTON = { x: 380, y: 398, width: 200, height: 56 };
 export const REMATCH_BUTTON = { x: 380, y: 398, width: 200, height: 56 };
+// Match end offers two ways out: REMATCH replays the same setup, and
+// CHANGE SETUP goes back to the title screen to pick a new mode,
+// difficulty or stage. The sound toggle sits between the selectors and
+// the fighters, where it never covers either.
+export const TITLE_RETURN_BUTTON = { x: 380, y: 466, width: 200, height: 40 };
+export const SOUND_BUTTON = { x: 380, y: 336, width: 200, height: 30 };
 // Title-screen selectors: two mode buttons, one button per difficulty,
 // one per stage. All rows sit above the fighters' heads (y 228–312).
 export const MODE_VERSUS_BUTTON = { x: 320, y: 228, width: 150, height: 28 };
@@ -363,12 +369,25 @@ function drawHud(ctx, world) {
   ctx.fillStyle = COLORS.text;
   ctx.font = 'bold 26px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(String(Math.ceil(world.timer)), 480, 65);
+  ctx.fillText(String(Math.max(0, Math.ceil(world.timer))), 480, 65);
   ctx.font = '11px sans-serif';
   ctx.fillStyle = COLORS.textDim;
   ctx.fillText(`ROUND ${world.round}`, 480, 104);
   // Mode and stage, so a screenshot says what it is a shot of.
   ctx.fillText(`${world.modeLabel} · ${world.stage.name}`, 480, 120);
+  // Sudden death is the whole round now: say so under the timer, where
+  // both players look, until the deciding hit lands.
+  if (world.suddenDeath) {
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillStyle = '#ff5a3c';
+    ctx.fillText('SUDDEN DEATH — NEXT HIT WINS', 480, 140);
+  }
+  // Sound state, bottom-left: the toggle is M, and the HUD always shows
+  // which way it is set so a silent game never looks broken.
+  ctx.font = '12px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = world.sounds.enabled ? COLORS.textDim : '#ff5a3c';
+  ctx.fillText(world.sounds.enabled ? 'SOUND ON  ·  M to mute' : 'SOUND OFF  ·  M to unmute', 28, 528);
   drawCombo(ctx, world);
 }
 
@@ -392,8 +411,12 @@ function drawCombo(ctx, world) {
 
 function drawBanner(ctx, world) {
   if (!world.banner) return;
+  // The sudden-death banner stays up for the whole of sudden death —
+  // it is the round now, not a flash — while every other fight banner
+  // only flashes for the first 0.7 s of the phase.
   const show = world.phase === PHASE.intro || world.phase === PHASE.roundEnd || world.phase === PHASE.matchEnd
-    || (world.phase === PHASE.fight && world.phaseTime < 0.7);
+    || (world.phase === PHASE.fight && world.phaseTime < 0.7)
+    || (world.suddenDeath && world.phase === PHASE.fight);
   if (!show) return;
   ctx.save();
   ctx.textAlign = 'center';
@@ -714,13 +737,30 @@ function drawTitle(ctx, world, time) {
   ctx.fillStyle = COLORS.textDim;
   ctx.fillText('A two-player fighting game under the festival lanterns — best of 3 rounds', 480, 202);
   drawTitleSelectors(ctx, world);
+  // Sound toggle, drawn as an option button so it matches the pickers:
+  // ON is the selected look, OFF is the plain one.
+  drawOptionButton(ctx, SOUND_BUTTON, world.sounds.enabled ? 'SOUND: ON  (M)' : 'SOUND: OFF  (M)', world.sounds.enabled, false);
+  // Match history: the last three results of the session on one line,
+  // if any, between the sound toggle and the fighters' names — a
+  // returning player sees what just happened at a glance.
+  if (world.matchHistory.length > 0) {
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.font = '13px sans-serif';
+    ctx.fillStyle = COLORS.textDim;
+    const results = world.matchHistory
+      .map((m) => `${m.winner} ${m.score}`)
+      .join('  ·  ');
+    ctx.fillText(`Recent matches: ${results}`, 480, 468);
+    ctx.restore();
+  }
   // The two fighters posed on the title screen.
   drawFighter(ctx, { ...world.p1, state: FIGHTER_STATE.idle, x: 300, y: FIELD.groundY - FIGHTER.height, facing: 1 }, time);
   drawFighter(ctx, { ...world.p2, state: FIGHTER_STATE.idle, x: 606, y: FIELD.groundY - FIGHTER.height, facing: -1 }, time);
   ctx.fillStyle = COLORS.text;
   ctx.font = 'bold 18px sans-serif';
-  ctx.fillText('KIKO  ·  Ember Fox', 327, 476);
-  ctx.fillText('MIRA  ·  Tide Heron', 633, 476);
+  ctx.fillText('KIKO  ·  Ember Fox', 327, 494);
+  ctx.fillText('MIRA  ·  Tide Heron', 633, 494);
   // Start button.
   ctx.fillStyle = '#ff7a2f';
   roundRect(ctx, TITLE_BUTTON.x, TITLE_BUTTON.y, TITLE_BUTTON.width, TITLE_BUTTON.height, 10);
@@ -730,8 +770,8 @@ function drawTitle(ctx, world, time) {
   ctx.fillText('START FIGHT', 480, TITLE_BUTTON.y + 36);
   ctx.font = '15px sans-serif';
   ctx.fillStyle = COLORS.textDim;
-  ctx.fillText('P1: A/D move · W jump · S block · F jab · G kick · H special', 480, 502);
-  ctx.fillText('P2: ←/→ move · ↑ jump · ↓ block · , jab · . kick · / special   ·   P pause', 480, 524);
+  ctx.fillText('P1: A/D move · W jump · S block · F jab · G kick · H special', 480, 514);
+  ctx.fillText('P2: ←/→ move · ↑ jump · ↓ block · , jab · . kick · / special   ·   P pause · M sound', 480, 534);
 }
 
 function drawMatchEnd(ctx, world) {
@@ -761,9 +801,22 @@ function drawMatchEnd(ctx, world) {
   ctx.fillStyle = '#fff6e6';
   ctx.font = 'bold 22px sans-serif';
   ctx.fillText('REMATCH', 480, REMATCH_BUTTON.y + 36);
+  // A second way out: back to the title screen to change the mode,
+  // difficulty or stage. A rematch keeps the same setup; this one does
+  // not — the history on the title screen keeps both results either way.
+  ctx.fillStyle = 'rgba(20,12,28,0.8)';
+  roundRect(ctx, TITLE_RETURN_BUTTON.x, TITLE_RETURN_BUTTON.y, TITLE_RETURN_BUTTON.width, TITLE_RETURN_BUTTON.height, 8);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,246,230,0.4)';
+  ctx.lineWidth = 1;
+  roundRect(ctx, TITLE_RETURN_BUTTON.x, TITLE_RETURN_BUTTON.y, TITLE_RETURN_BUTTON.width, TITLE_RETURN_BUTTON.height, 8);
+  ctx.stroke();
+  ctx.fillStyle = '#fff6e6';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.fillText('CHANGE SETUP', 480, TITLE_RETURN_BUTTON.y + 26);
   ctx.font = '15px sans-serif';
   ctx.fillStyle = COLORS.textDim;
-  ctx.fillText('or press R', 480, 480);
+  ctx.fillText('R rematch  ·  T title screen', 480, 530);
 }
 
 function drawPaused(ctx, world) {
